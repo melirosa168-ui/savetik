@@ -430,6 +430,10 @@ def render_home(code: str = "en", slug: str | None = None) -> HTMLResponse:
 
 def render_html(html: str) -> HTMLResponse:
     html = html.replace("{{SITE_NAME}}", SITE_NAME).replace("{{SITE_URL}}", SITE_URL).replace("CONTACT_EMAIL", CONTACT_EMAIL)
+    for asset in ("app.js", "style.css"):  # version stamp, so browsers never keep an old copy
+        f = STATIC / asset
+        if f.exists():
+            html = html.replace(f'/static/{asset}"', f'/static/{asset}?v={int(f.stat().st_mtime)}"')
     ads = BASE / "ads"
     for slot in ("head", "banner"):
         f = ads / f"{slot}.html"
