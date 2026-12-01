@@ -206,6 +206,19 @@ async def home():
     return render("index.html")
 
 
+FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">'
+           '<rect width="96" height="96" rx="48" fill="#fe2c55"/>'
+           '<path d="M48 22v38M32 46l16 16 16-16" stroke="#fff" stroke-width="9" fill="none" '
+           'stroke-linecap="round" stroke-linejoin="round"/>'
+           '<path d="M28 72h40" stroke="#25f4ee" stroke-width="8" stroke-linecap="round"/></svg>')
+
+
+@app.get("/favicon.svg", include_in_schema=False)
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return HTMLResponse(FAVICON, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
 async def robots():
     return f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {SITE_URL}/sitemap.xml\n"
