@@ -2,7 +2,11 @@
   const $ = (id) => document.getElementById(id);
   const form = $("form"), input = $("url"), err = $("err"), loading = $("loading"),
         result = $("result"), wait = $("wait"), count = $("count"), go = $("go");
-  const WAIT_SECONDS = 5;   // countdown shown with the banner ad
+  // ---- AD SETTINGS ----
+  // Seconds of countdown (with banner ad) before each download starts
+  const WAIT = { mp4: 5, mp3: 5, hd: 12 };
+  // HD only: Adsterra/Monetag "Direct Link" URL, opened in a new tab when HD is clicked
+  const HD_DIRECT_LINK = "";
   let current = null, busy = false;
 
   const show = (el, on) => (el.hidden = !on);
@@ -43,12 +47,14 @@
     // the click itself also triggers the popunder script (if installed)
     if (busy || !current) return;
     busy = true; show(err, false); show(result, false); show(wait, true);
-    let n = WAIT_SECONDS; count.textContent = n;
+    const type = btn.dataset.type;
+    if (type === "hd" && HD_DIRECT_LINK) window.open(HD_DIRECT_LINK, "_blank", "noopener");
+    let n = WAIT[type] || 5; count.textContent = n;
     const timer = new Promise((res) => {
       const t = setInterval(() => { n--; count.textContent = Math.max(n, 0); if (n <= 0) { clearInterval(t); res(); } }, 1000);
     });
     try {
-      const [file] = await Promise.all([post("/api/prepare", { id: current.id, type: btn.dataset.type }), timer]);
+      const [file] = await Promise.all([post("/api/prepare", { id: current.id, type }), timer]);
       const a = document.createElement("a");
       a.href = "/api/file/" + file.token; a.download = file.name;
       document.body.appendChild(a); a.click(); a.remove();
