@@ -284,7 +284,7 @@ def render_html(html: str) -> HTMLResponse:
     return HTMLResponse(html)
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def home():
     return render_home("en")
 
@@ -302,7 +302,7 @@ async def favicon():
     return HTMLResponse(FAVICON, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
-@app.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
+@app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse, include_in_schema=False)
 async def robots():
     return f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {SITE_URL}/sitemap.xml\n"
 
