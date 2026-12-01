@@ -14,6 +14,7 @@ import secrets
 import shutil
 import time
 import http.cookiejar
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -124,6 +125,18 @@ def _tt_photos(url: str) -> dict | None:
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     opener.addheaders = [("User-Agent", _UA), ("Accept-Language", "en-US,en;q=0.9")]
+    # TikTok no longer puts photo posts in the page, so ask tikwm (public API) first
+    try:
+        api = "https://www.tikwm.com/api/?url=" + urllib.parse.quote(url, safe="")
+        j = json.loads(opener.open(api, timeout=20).read())
+        d = j.get("data") or {}
+        if j.get("code") == 0 and d.get("images"):
+            return {"opener": opener, "images": d["images"], "music": d.get("music") or "",
+                    "id": str(d.get("id") or ""), "author": (d.get("author") or {}).get("unique_id") or "",
+                    "title": d.get("title") or "TikTok photos"}
+        print(f"[tikwm] {url}: code={j.get('code')} msg={j.get('msg')}", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"[tikwm error] {url}: {e!r}", flush=True)
     page = opener.open(url, timeout=20).read().decode("utf-8", "replace")
     m = re.search(r'<script[^>]+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', page, re.S)
     if not m:
