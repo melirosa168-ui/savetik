@@ -44,7 +44,9 @@
    "foot": "{name} is not affiliated with TikTok or ByteDance.",
    "eLink": "Please paste a valid TikTok link.",
    "ePaste": "Tap and hold the box above, then choose Paste.",
-   "eNot": "The copied text is not a TikTok link."
+   "eNot": "The copied text is not a TikTok link.",
+   "photo": "Download",
+   "photos": "Photos"
   },
   "es": {
    "name": "Español",
@@ -90,7 +92,9 @@
    "foot": "{name} no está afiliado con TikTok ni ByteDance.",
    "eLink": "Pega un enlace de TikTok válido.",
    "ePaste": "Mantén pulsada la casilla de arriba y elige Pegar.",
-   "eNot": "El texto copiado no es un enlace de TikTok."
+   "eNot": "El texto copiado no es un enlace de TikTok.",
+   "photo": "Descargar",
+   "photos": "Fotos"
   },
   "pt": {
    "name": "Português",
@@ -136,7 +140,9 @@
    "foot": "{name} não é afiliado ao TikTok ou à ByteDance.",
    "eLink": "Cole um link válido do TikTok.",
    "ePaste": "Toque e segure a caixa acima e escolha Colar.",
-   "eNot": "O texto copiado não é um link do TikTok."
+   "eNot": "O texto copiado não é um link do TikTok.",
+   "photo": "Baixar",
+   "photos": "Fotos"
   },
   "fr": {
    "name": "Français",
@@ -182,7 +188,9 @@
    "foot": "{name} n'est pas affilié à TikTok ni à ByteDance.",
    "eLink": "Collez un lien TikTok valide.",
    "ePaste": "Appuyez longuement sur la case ci-dessus, puis choisissez Coller.",
-   "eNot": "Le texte copié n'est pas un lien TikTok."
+   "eNot": "Le texte copié n'est pas un lien TikTok.",
+   "photo": "Télécharger",
+   "photos": "Photos"
   },
   "de": {
    "name": "Deutsch",
@@ -228,7 +236,9 @@
    "foot": "{name} ist nicht mit TikTok oder ByteDance verbunden.",
    "eLink": "Bitte einen gültigen TikTok-Link einfügen.",
    "ePaste": "Halte das Feld oben gedrückt und wähle Einfügen.",
-   "eNot": "Der kopierte Text ist kein TikTok-Link."
+   "eNot": "Der kopierte Text ist kein TikTok-Link.",
+   "photo": "Herunterladen",
+   "photos": "Fotos"
   },
   "it": {
    "name": "Italiano",
@@ -274,7 +284,9 @@
    "foot": "{name} non è affiliato a TikTok o ByteDance.",
    "eLink": "Incolla un link TikTok valido.",
    "ePaste": "Tieni premuto sul campo sopra e scegli Incolla.",
-   "eNot": "Il testo copiato non è un link di TikTok."
+   "eNot": "Il testo copiato non è un link di TikTok.",
+   "photo": "Scarica",
+   "photos": "Foto"
   },
   "tr": {
    "name": "Türkçe",
@@ -320,7 +332,9 @@
    "foot": "{name}, TikTok veya ByteDance ile bağlantılı değildir.",
    "eLink": "Lütfen geçerli bir TikTok linki yapıştır.",
    "ePaste": "Yukarıdaki kutuya basılı tut ve Yapıştır'ı seç.",
-   "eNot": "Kopyalanan metin bir TikTok linki değil."
+   "eNot": "Kopyalanan metin bir TikTok linki değil.",
+   "photo": "İndir",
+   "photos": "Fotoğraflar"
   },
   "id": {
    "name": "Indonesia",
@@ -366,7 +380,9 @@
    "foot": "{name} tidak berafiliasi dengan TikTok atau ByteDance.",
    "eLink": "Tempel link TikTok yang valid.",
    "ePaste": "Tekan lama kotak di atas, lalu pilih Tempel.",
-   "eNot": "Teks yang disalin bukan link TikTok."
+   "eNot": "Teks yang disalin bukan link TikTok.",
+   "photo": "Unduh",
+   "photos": "Foto"
   },
   "sq": {
    "name": "Shqip",
@@ -412,7 +428,9 @@
    "foot": "{name} nuk ka lidhje me TikTok ose ByteDance.",
    "eLink": "Ngjit një link të vlefshëm TikTok.",
    "ePaste": "Mbaj shtypur kutinë sipër dhe zgjidh Paste.",
-   "eNot": "Teksti i kopjuar nuk është link TikTok."
+   "eNot": "Teksti i kopjuar nuk është link TikTok.",
+   "photo": "Shkarko",
+   "photos": "Foto"
   }
  },
  "pages": {
