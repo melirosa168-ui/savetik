@@ -14,7 +14,7 @@
   const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
   // Social Bar: loads only after a file is ready, once per visit
-  const SOCIAL_BAR = "";  // off
+  const SOCIAL_BAR = "https://bellnewyork.org/14/124d8d6ae618081b30f2a6fc9927201f";  // in-page, once per visit
   let sbDone = false;
   function socialBar() {
     try { if (sessionStorage.getItem("sb")) sbDone = true; else sessionStorage.setItem("sb", "1"); } catch (_) {}
