@@ -112,7 +112,7 @@ def _download(url: str, kind: str, workdir: Path, info: dict | None = None) -> P
     opts["outtmpl"] = str(workdir / "file.%(ext)s")
     if kind == "mp3":
         # Instagram's separate audio streams confuse ffprobe, so take the audio out of the full video
-        opts["format"] = "best[vcodec!=none][acodec!=none]/best" if info is not None else "bestaudio/best"
+        opts["format"] = "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio",
                                    "preferredcodec": "mp3", "preferredquality": "192"}]
     elif kind == "hd":
@@ -122,6 +122,11 @@ def _download(url: str, kind: str, workdir: Path, info: dict | None = None) -> P
         # normal: smaller file (up to ~540p), no watermark
         opts["format"] = ("best[height<=576][format_note!*=watermark][vcodec!=none]/"
                           "worst[format_note!*=watermark][vcodec!=none]/best[vcodec!=none]/best")
+    if info is not None and kind != "mp3":
+        # Instagram keeps picture and sound in separate streams: download both and join them
+        opts["format"] = ("bestvideo+bestaudio/best" if kind == "hd"
+                          else "bestvideo[height<=720]+bestaudio/bestvideo+bestaudio/best")
+        opts["merge_output_format"] = "mp4"
     with yt_dlp.YoutubeDL(opts) as ydl:
         if info is not None:
             # Instagram: reuse the data we already fetched (no second request to Instagram,
@@ -145,6 +150,8 @@ def friendly_error(e: Exception) -> str:
         return "This post has no video (photos only). Paste a video or Reel link."
     if "429" in msg or "rate" in msg or "too many" in msg:
         return "Instagram/TikTok is busy right now. Please try again in a minute."
+    if "audio codec" in msg:
+        return "This video has no sound, so there is no MP3. Download it as MP4."
     if "file is larger" in msg:
         return "This video is too large to download."
     return "Couldn't fetch this video right now. Please try again in a moment."
