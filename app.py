@@ -111,7 +111,8 @@ def _download(url: str, kind: str, workdir: Path, info: dict | None = None) -> P
     opts = dict(BASE_OPTS)
     opts["outtmpl"] = str(workdir / "file.%(ext)s")
     if kind == "mp3":
-        opts["format"] = "bestaudio/best"
+        # Instagram's separate audio streams confuse ffprobe, so take the audio out of the full video
+        opts["format"] = "best[vcodec!=none][acodec!=none]/best" if info is not None else "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio",
                                    "preferredcodec": "mp3", "preferredquality": "192"}]
     elif kind == "hd":
