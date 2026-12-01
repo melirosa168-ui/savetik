@@ -153,7 +153,7 @@
     if (busy || !current) return;
     if (HD_DIRECT_LINK) window.open(HD_DIRECT_LINK, "_blank", "noopener");
     busy = true; show(err, false); show(ready, false);
-    const card = gallery.children[i]; card.after(wait); wait.after(ready); show(wait, true);
+    const card = gallery.querySelectorAll(".ph")[i]; card.after(wait); wait.after(ready); show(wait, true);
     wait.scrollIntoView({ behavior: "smooth", block: "center" });
     try {
       await adWait(WAIT.photo);
