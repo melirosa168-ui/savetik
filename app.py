@@ -145,7 +145,10 @@ async def api_info(body: InfoReq, req: Request):
     except Exception as e:  # noqa: BLE001
         raise HTTPException(422, friendly_error(e))
     vid = secrets.token_urlsafe(10)
-    _infos[vid] = {"url": info.get("webpage_url") or url, "info": info, "t": time.time()}
+    rec = {"url": info.get("webpage_url") or url, "info": info, "t": time.time()}
+    _infos[vid] = rec
+    # start fetching the normal MP4 right away, so the Download click is instant
+    rec["pre"] = asyncio.create_task(_prefetch(rec["url"]))
     return {
         "id": vid,
         "title": (info.get("title") or info.get("description") or "TikTok video")[:150],
@@ -153,6 +156,17 @@ async def api_info(body: InfoReq, req: Request):
         "thumbnail": info.get("thumbnail") or "",
         "duration": info.get("duration") or 0,
     }
+
+
+async def _prefetch(url: str):
+    workdir = TMP / ("pre_" + secrets.token_urlsafe(12))
+    workdir.mkdir()
+    try:
+        async with _sem:
+            return await asyncio.wait_for(asyncio.to_thread(_download, url, "mp4", workdir), 120)
+    except Exception:  # noqa: BLE001
+        shutil.rmtree(workdir, ignore_errors=True)
+        return None
 
 
 @app.post("/api/prepare")
@@ -163,6 +177,19 @@ async def api_prepare(body: PrepReq, req: Request):
     if not rec or time.time() - rec["t"] > FILE_TTL:
         raise HTTPException(410, "This link expired. Please paste the TikTok link again.")
     token = secrets.token_urlsafe(16)
+    pre, rec["pre"] = rec.get("pre"), None
+    path = None
+    if kind == "mp4" and pre is not None:
+        path = await pre
+    elif pre is not None and not pre.done():
+        pre.add_done_callback(lambda t: t.result() and shutil.rmtree(t.result().parent, ignore_errors=True))
+    elif pre is not None and pre.result():
+        shutil.rmtree(pre.result().parent, ignore_errors=True)
+    if path is not None:
+        info = rec["info"]
+        name = f"{SITE_NAME}_{safe_name(info.get('uploader') or '')}_{info.get('id', '')}.{path.suffix.lstrip('.')}"
+        _files[token] = {"path": path, "name": name, "t": time.time()}
+        return {"token": token, "name": name, "size": path.stat().st_size}
     workdir = TMP / token
     workdir.mkdir()
     try:
