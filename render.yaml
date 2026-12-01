@@ -3,12 +3,15 @@ services:
     name: dltiktok
     runtime: docker
     plan: free
+    domains:
+      - dltiktok.im
+      - www.dltiktok.im
     healthCheckPath: /robots.txt
     envVars:
       - key: SITE_NAME
         value: DLTikTok
       - key: SITE_URL
-        value: https://dltiktok.onrender.com
+        value: https://dltiktok.im
       - key: CONTACT_EMAIL
         value: contact@example.com
       - key: MAX_PARALLEL
