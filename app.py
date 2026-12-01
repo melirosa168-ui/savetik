@@ -13,11 +13,13 @@ import re
 import secrets
 import shutil
 import time
+import http.cookiejar
+import urllib.request
 from pathlib import Path
 
 import yt_dlp
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, Response, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
@@ -113,6 +115,42 @@ def _get_info(url: str) -> dict:
         return ydl.extract_info(url, download=False)
 
 
+# ---------- TikTok photo posts (slideshows) ----------
+_UA = BASE_OPTS["http_headers"]["User-Agent"]
+
+
+def _tt_photos(url: str) -> dict | None:
+    """Read a TikTok photo post from its web page. Returns None if it is not one."""
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    opener.addheaders = [("User-Agent", _UA), ("Accept-Language", "en-US,en;q=0.9")]
+    page = opener.open(url, timeout=20).read().decode("utf-8", "replace")
+    m = re.search(r'<script[^>]+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', page, re.S)
+    if not m:
+        return None
+    data = json.loads(m.group(1))
+    item = (data.get("__DEFAULT_SCOPE__", {}).get("webapp.video-detail", {})
+            .get("itemInfo", {}).get("itemStruct") or {})
+    imgs = (item.get("imagePost") or {}).get("images") or []
+    urls = []
+    for im in imgs:
+        lst = (im.get("imageURL") or {}).get("urlList") or []
+        if lst:
+            urls.append(next((u for u in lst if "jpeg" in u or ".jpg" in u), lst[0]))
+    if not urls:
+        return None
+    music = item.get("music") or {}
+    return {"opener": opener, "images": urls, "music": music.get("playUrl") or "",
+            "id": str(item.get("id") or ""), "author": (item.get("author") or {}).get("uniqueId") or "",
+            "title": item.get("desc") or "TikTok photos"}
+
+
+def _fetch(opener, url: str) -> tuple[bytes, str]:
+    req = urllib.request.Request(url, headers={"Referer": "https://www.tiktok.com/"})
+    with opener.open(req, timeout=30) as r:
+        return r.read(MAX_FILESIZE), r.headers.get("Content-Type", "")
+
+
 def _download(url: str, kind: str, workdir: Path, info: dict | None = None) -> Path:
     opts = dict(BASE_OPTS)
     opts["outtmpl"] = str(workdir / "file.%(ext)s")
@@ -185,8 +223,24 @@ async def api_info(body: InfoReq, req: Request):
     except asyncio.TimeoutError:
         raise HTTPException(504, "TikTok is responding slowly. Please try again.")
     except Exception as e:  # noqa: BLE001
-        print(f"[info error] {url}: {e!r}", flush=True)
-        raise HTTPException(422, friendly_error(e))
+        info, err = None, e
+    has_video = bool(info) and (any(f.get("vcodec") != "none" for f in info.get("formats") or [])
+                                or (not info.get("formats") and info.get("vcodec") != "none"))
+    if not has_video and not is_ig(url):
+        try:
+            ph = await asyncio.wait_for(asyncio.to_thread(_tt_photos, url), 30)
+        except Exception as pe:  # noqa: BLE001
+            print(f"[photos error] {url}: {pe!r}", flush=True)
+            ph = None
+        if ph:
+            vid = secrets.token_urlsafe(10)
+            _infos[vid] = {"url": url, "photos": ph, "t": time.time()}
+            return {"id": vid, "type": "photos", "title": ph["title"][:150], "author": ph["author"],
+                    "count": len(ph["images"]), "music": bool(ph["music"]),
+                    "thumbnail": f"/api/photo/{vid}/0?inline=1"}
+    if info is None:
+        print(f"[info error] {url}: {err!r}", flush=True)
+        raise HTTPException(422, friendly_error(err))
     vid = secrets.token_urlsafe(10)
     rec = {"url": info.get("webpage_url") or url, "info": info, "t": time.time()}
     _infos[vid] = rec
@@ -221,6 +275,8 @@ async def api_prepare(body: PrepReq, req: Request):
     if not rec or time.time() - rec["t"] > FILE_TTL:
         raise HTTPException(410, "This link expired. Please paste the TikTok link again.")
     token = secrets.token_urlsafe(16)
+    if "photos" in rec:
+        return await _prepare_photo_mp3(rec, kind, token)
     pre, rec["pre"] = rec.get("pre"), None
     path = None
     if kind == "mp4" and pre is not None:
@@ -251,6 +307,57 @@ async def api_prepare(body: PrepReq, req: Request):
     name = f"{SITE_NAME}_{safe_name(info.get('uploader') or '')}_{info.get('id', '')}{tag}.{path.suffix.lstrip('.')}"
     _files[token] = {"path": path, "name": name, "t": time.time()}
     return {"token": token, "name": name, "size": path.stat().st_size}
+
+
+async def _prepare_photo_mp3(rec: dict, kind: str, token: str):
+    ph = rec["photos"]
+    if kind != "mp3" or not ph["music"]:
+        raise HTTPException(400, "This post has photos only. Use the Save button under each photo.")
+    workdir = TMP / token
+    workdir.mkdir()
+    try:
+        data, ctype = await asyncio.wait_for(asyncio.to_thread(_fetch, ph["opener"], ph["music"]), 60)
+        src = workdir / "music.src"
+        src.write_bytes(data)
+        path = workdir / "music.mp3"
+        if "mpeg" in ctype or data[:3] == b"ID3":
+            src.rename(path)
+        else:
+            proc = await asyncio.create_subprocess_exec(
+                "ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vn", "-b:a", "192k", str(path))
+            await asyncio.wait_for(proc.wait(), 60)
+            if not path.exists():
+                raise RuntimeError("ffmpeg failed")
+    except Exception as e:  # noqa: BLE001
+        print(f"[photo mp3 error] {rec['url']}: {e!r}", flush=True)
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise HTTPException(422, "Could not get the sound of this post. Please try again.")
+    name = f"{SITE_NAME}_{safe_name(ph['author'])}_{ph['id']}.mp3"
+    _files[token] = {"path": path, "name": name, "t": time.time()}
+    return {"token": token, "name": name, "size": path.stat().st_size}
+
+
+@app.get("/api/photo/{vid}/{n}")
+async def api_photo(vid: str, n: int, inline: int = 0):
+    rec = _infos.get(vid)
+    if not rec or "photos" not in rec or time.time() - rec["t"] > FILE_TTL:
+        raise HTTPException(410, "This link expired. Please paste the TikTok link again.")
+    ph = rec["photos"]
+    if not 0 <= n < len(ph["images"]):
+        raise HTTPException(404, "Photo not found.")
+    cache = rec.setdefault("cache", {})
+    if n not in cache:
+        try:
+            cache[n] = await asyncio.wait_for(asyncio.to_thread(_fetch, ph["opener"], ph["images"][n]), 30)
+        except Exception as e:  # noqa: BLE001
+            print(f"[photo error] {rec['url']} {n}: {e!r}", flush=True)
+            raise HTTPException(502, "Could not load this photo. Please try again.")
+    data, ctype = cache[n]
+    ext = "png" if "png" in ctype else "webp" if "webp" in ctype else "jpg"
+    media = ctype if ctype.startswith("image/") else "image/jpeg"
+    name = f"{SITE_NAME}_{safe_name(ph['author'])}_{ph['id']}_{n + 1}.{ext}"
+    disp = "inline" if inline else f'attachment; filename="{name}"'
+    return Response(data, media_type=media, headers={"Content-Disposition": disp, "Cache-Control": "private, max-age=900"})
 
 
 @app.get("/api/file/{token}")
@@ -300,7 +407,7 @@ def render_home(code: str = "en", slug: str | None = None) -> HTMLResponse:
     faq = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": strip(t[f"q{i}"]),
          "acceptedAnswer": {"@type": "Answer", "text": strip(t[f"a{i}"])}} for i in range(1, 5) if f"q{i}" in t]}
-    js_t = {k: t[k] for k in ("paste", "clear", "eLink", "ePaste", "eNot") if k in t}
+    js_t = {k: t[k] for k in ("paste", "clear", "eLink", "ePaste", "eNot", "photo", "photos") if k in t}
     html = (html.replace("{{LANG}}", code).replace("{{CANON}}", canon).replace("{{HREFLANG}}", hreflang)
             .replace("{{LANG_OPTIONS}}", options).replace("{{HOME}}", "/" if code == "en" else f"/{code}")
             .replace("{{FAQ_LD}}", json.dumps(faq, ensure_ascii=False))
