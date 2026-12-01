@@ -438,7 +438,7 @@ def render_html(html: str) -> HTMLResponse:
     for slot in ("head", "banner"):
         f = ads / f"{slot}.html"
         html = html.replace(f"{{{{AD_{slot.upper()}}}}}", f.read_text(encoding="utf-8").strip() if f.exists() else "")
-    return HTMLResponse(html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
