@@ -5,6 +5,7 @@ Flow:  POST /api/info {url}            -> video info + id
        GET  /api/file/{token}           -> sends the file, then deletes it
 """
 import asyncio
+import copy
 import html as _html
 import json
 import os
@@ -102,7 +103,11 @@ def _get_info(url: str) -> dict:
         return ydl.extract_info(url, download=False)
 
 
-def _download(url: str, kind: str, workdir: Path) -> Path:
+def is_ig(url: str) -> bool:
+    return "instagram.com" in url or "instagr.am" in url
+
+
+def _download(url: str, kind: str, workdir: Path, info: dict | None = None) -> Path:
     opts = dict(BASE_OPTS)
     opts["outtmpl"] = str(workdir / "file.%(ext)s")
     if kind == "mp3":
@@ -117,7 +122,12 @@ def _download(url: str, kind: str, workdir: Path) -> Path:
         opts["format"] = ("best[height<=576][format_note!*=watermark][vcodec!=none]/"
                           "worst[format_note!*=watermark][vcodec!=none]/best[vcodec!=none]/best")
     with yt_dlp.YoutubeDL(opts) as ydl:
-        ydl.download([url])
+        if info is not None:
+            # Instagram: reuse the data we already fetched (no second request to Instagram,
+            # which often rate-limits servers) and only download the file from its CDN
+            ydl.process_ie_result(copy.deepcopy(info), download=True)
+        else:
+            ydl.download([url])
     files = [p for p in workdir.iterdir() if p.is_file() and not p.name.endswith(".part")]
     if not files:
         raise RuntimeError("no file produced")
@@ -130,8 +140,10 @@ def friendly_error(e: Exception) -> str:
         return "This video is private or needs login, so it can't be downloaded."
     if "not available" in msg or "404" in msg or "unable to find" in msg or "unsupported url" in msg:
         return "Video not found. Check that the link is correct and the video still exists."
-    if "photo" in msg or "slideshow" in msg:
-        return "This post type (photo slideshow) isn't supported yet. Try a video link."
+    if "no video" in msg or "photo" in msg or "slideshow" in msg:
+        return "This post has no video (photos only). Paste a video or Reel link."
+    if "429" in msg or "rate" in msg or "too many" in msg:
+        return "Instagram/TikTok is busy right now. Please try again in a minute."
     if "file is larger" in msg:
         return "This video is too large to download."
     return "Couldn't fetch this video right now. Please try again in a moment."
@@ -157,12 +169,13 @@ async def api_info(body: InfoReq, req: Request):
     except asyncio.TimeoutError:
         raise HTTPException(504, "TikTok is responding slowly. Please try again.")
     except Exception as e:  # noqa: BLE001
+        print(f"[info error] {url}: {e!r}", flush=True)
         raise HTTPException(422, friendly_error(e))
     vid = secrets.token_urlsafe(10)
     rec = {"url": info.get("webpage_url") or url, "info": info, "t": time.time()}
     _infos[vid] = rec
     # start fetching the normal MP4 right away, so the Download click is instant
-    rec["pre"] = asyncio.create_task(_prefetch(rec["url"]))
+    rec["pre"] = asyncio.create_task(_prefetch(rec["url"], info if is_ig(rec["url"]) else None))
     return {
         "id": vid,
         "title": (info.get("title") or info.get("description") or "TikTok video")[:150],
@@ -172,13 +185,14 @@ async def api_info(body: InfoReq, req: Request):
     }
 
 
-async def _prefetch(url: str):
+async def _prefetch(url: str, info: dict | None = None):
     workdir = TMP / ("pre_" + secrets.token_urlsafe(12))
     workdir.mkdir()
     try:
         async with _sem:
-            return await asyncio.wait_for(asyncio.to_thread(_download, url, "mp4", workdir), 120)
-    except Exception:  # noqa: BLE001
+            return await asyncio.wait_for(asyncio.to_thread(_download, url, "mp4", workdir, info), 120)
+    except Exception as e:  # noqa: BLE001
+        print(f"[prefetch error] {url}: {e!r}", flush=True)
         shutil.rmtree(workdir, ignore_errors=True)
         return None
 
@@ -208,8 +222,10 @@ async def api_prepare(body: PrepReq, req: Request):
     workdir.mkdir()
     try:
         async with _sem:
-            path = await asyncio.wait_for(asyncio.to_thread(_download, rec["url"], kind, workdir), 120)
+            ig_info = rec["info"] if is_ig(rec["url"]) else None
+            path = await asyncio.wait_for(asyncio.to_thread(_download, rec["url"], kind, workdir, ig_info), 120)
     except Exception as e:  # noqa: BLE001
+        print(f"[download error] {rec['url']} {kind}: {e!r}", flush=True)
         shutil.rmtree(workdir, ignore_errors=True)
         if isinstance(e, asyncio.TimeoutError):
             raise HTTPException(504, "Download took too long. Please try again.")
@@ -256,6 +272,7 @@ def render_home(code: str = "en", slug: str | None = None) -> HTMLResponse:
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     for k, v in t.items():
         html = html.replace("{{t.%s}}" % k, v)
+    html = re.sub(r"\{\{t\.\w+\}\}", "", html)  # optional texts a page doesn't use
     hreflang = "" if slug else "\n".join(
         f'<link rel="alternate" hreflang="{c}" href="{lang_url(c)}">' for c in LANGS
     ) + f'\n<link rel="alternate" hreflang="x-default" href="{SITE_URL}/">'
