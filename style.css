@@ -50,3 +50,8 @@ footer nav a{margin:0 10px}
   .result{flex-direction:column;align-items:center;text-align:center}
   .result img{width:150px;height:240px}
 }
+.ready{max-width:680px;margin:18px auto 0;background:var(--card);border:1px solid #2e7d5b;border-radius:14px;padding:16px;text-align:center}
+.ready p{margin:0 0 12px;color:#9be7c4}
+.save{display:inline-block;text-decoration:none;padding:14px 28px;border-radius:10px;font-weight:800;font-size:18px}
+#lang{margin-left:14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+.more{text-align:center;color:var(--mut);font-size:15px}.more a{color:var(--mut)}
