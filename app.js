@@ -29,7 +29,7 @@
   let current = null, busy = false;
   const show = (el, on) => (el.hidden = !on);
   const fail = (msg) => { err.textContent = msg; show(err, true); };
-  const isTT = (t) => /tiktok\.com\//i.test(t);
+  const isTT = (t) => /(tiktok\.com|instagram\.com|instagr\.am)\//i.test(t);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function post(path, body) {
