@@ -5,6 +5,8 @@ Flow:  POST /api/info {url}            -> video info + id
        GET  /api/file/{token}           -> sends the file, then deletes it
 """
 import asyncio
+import html as _html
+import json
 import os
 import re
 import secrets
@@ -209,17 +211,59 @@ async def api_prepare(body: PrepReq, req: Request):
 
 @app.get("/api/file/{token}")
 async def api_file(token: str):
-    rec = _files.pop(token, None)
+    rec = _files.get(token)
     if not rec or not rec["path"].exists():
         raise HTTPException(404, "File expired. Please download again.")
     media = "audio/mpeg" if rec["path"].suffix == ".mp3" else "video/mp4"
-    return FileResponse(rec["path"], media_type=media, filename=rec["name"],
-                        background=BackgroundTask(shutil.rmtree, rec["path"].parent, True))
+    # kept until the cleanup task removes it (max 15 min), so a second tap still works
+    return FileResponse(rec["path"], media_type=media, filename=rec["name"])
 
 
 # ---------- pages ----------
 def render(page: str) -> HTMLResponse:
-    html = (STATIC / page).read_text(encoding="utf-8")
+    return render_html((STATIC / page).read_text(encoding="utf-8"))
+
+
+I18N_FILE = BASE / "i18n.json"
+I18N = json.loads(I18N_FILE.read_text(encoding="utf-8")) if I18N_FILE.exists() else {"langs": {}, "pages": {}}
+LANGS = I18N["langs"]
+PAGES = I18N["pages"]
+
+
+def lang_url(code: str) -> str:
+    return f"{SITE_URL}/" if code == "en" else f"{SITE_URL}/{code}"
+
+
+def render_home(code: str = "en", slug: str | None = None) -> HTMLResponse:
+    t = dict(LANGS.get(code) or LANGS.get("en") or {})
+    canon = lang_url(code)
+    if slug:
+        t.update(PAGES[slug])
+        canon = f"{SITE_URL}/{slug}"
+    t = {k: v.replace("{name}", SITE_NAME) for k, v in t.items()}
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    for k, v in t.items():
+        html = html.replace("{{t.%s}}" % k, v)
+    hreflang = "" if slug else "\n".join(
+        f'<link rel="alternate" hreflang="{c}" href="{lang_url(c)}">' for c in LANGS
+    ) + f'\n<link rel="alternate" hreflang="x-default" href="{SITE_URL}/">'
+    options = "".join(
+        f'<option value="{"/" if c == "en" else "/" + c}"{" selected" if c == code and not slug else ""}>{_html.escape(v["name"])}</option>'
+        for c, v in LANGS.items()
+    )
+    strip = lambda x: re.sub(r"<[^>]+>", "", x)
+    faq = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": strip(t[f"q{i}"]),
+         "acceptedAnswer": {"@type": "Answer", "text": strip(t[f"a{i}"])}} for i in range(1, 5) if f"q{i}" in t]}
+    js_t = {k: t[k] for k in ("paste", "clear", "eLink", "ePaste", "eNot") if k in t}
+    html = (html.replace("{{LANG}}", code).replace("{{CANON}}", canon).replace("{{HREFLANG}}", hreflang)
+            .replace("{{LANG_OPTIONS}}", options).replace("{{HOME}}", "/" if code == "en" else f"/{code}")
+            .replace("{{FAQ_LD}}", json.dumps(faq, ensure_ascii=False))
+            .replace("{{JS_T}}", json.dumps(js_t, ensure_ascii=False)))
+    return render_html(html)
+
+
+def render_html(html: str) -> HTMLResponse:
     html = html.replace("{{SITE_NAME}}", SITE_NAME).replace("{{SITE_URL}}", SITE_URL).replace("CONTACT_EMAIL", CONTACT_EMAIL)
     ads = BASE / "ads"
     for slot in ("head", "banner"):
@@ -230,7 +274,7 @@ def render(page: str) -> HTMLResponse:
 
 @app.get("/", response_class=HTMLResponse)
 async def home():
-    return render("index.html")
+    return render_home("en")
 
 
 FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">'
@@ -253,7 +297,8 @@ async def robots():
 
 @app.get("/sitemap.xml", include_in_schema=False)
 async def sitemap():
-    urls = "".join(f"<url><loc>{SITE_URL}/{p}</loc></url>" for p in ("", "privacy", "terms", "dmca", "contact"))
+    paths = [""] + [c for c in LANGS if c != "en"] + list(PAGES) + ["privacy", "terms", "dmca", "contact"]
+    urls = "".join(f"<url><loc>{SITE_URL}/{p}</loc></url>" for p in paths)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
     return HTMLResponse(xml, media_type="application/xml")
 
@@ -262,6 +307,10 @@ async def sitemap():
 async def legal(page: str):
     if page in ("privacy", "terms", "dmca", "contact"):
         return render(f"{page}.html")
+    if page in LANGS and page != "en":
+        return render_home(page)
+    if page in PAGES:
+        return render_home("en", page)
     raise HTTPException(404)
 
 
