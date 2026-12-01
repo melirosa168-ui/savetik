@@ -55,3 +55,4 @@ footer nav a{margin:0 10px}
 .save{display:inline-block;text-decoration:none;padding:14px 28px;border-radius:10px;font-weight:800;font-size:18px}
 #lang{margin-left:14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
 .more{text-align:center;color:var(--mut);font-size:15px}.more a{color:var(--mut)}
+.back{display:inline-block;margin-bottom:14px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--cyan);text-decoration:none;font-weight:600;font-size:15px}
