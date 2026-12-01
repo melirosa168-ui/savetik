@@ -1,49 +1,45 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{LANG}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TikTok Downloader - Download TikTok Video Without Watermark</title>
-<meta name="description" content="{{SITE_NAME}} is a free TikTok downloader that helps you save TikTok videos without watermark online. Download TT videos in the best quality as an MP4 or MP3 file.">
-<link rel="canonical" href="{{SITE_URL}}/">
-<meta property="og:title" content="{{SITE_NAME}} – TikTok Video Downloader Without Watermark">
-<meta property="og:description" content="Download TikTok videos in HD without watermark, free and fast.">
+<title>{{t.title}}</title>
+<meta name="description" content="{{t.desc}}">
+<link rel="canonical" href="{{CANON}}">
+{{HREFLANG}}
+<meta property="og:title" content="{{t.title}}">
+<meta property="og:description" content="{{t.desc}}">
 <meta property="og:type" content="website">
-<meta property="og:url" content="{{SITE_URL}}/">
+<meta property="og:url" content="{{CANON}}">
+<meta property="og:site_name" content="{{SITE_NAME}}">
 <meta name="theme-color" content="#0f0f14">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/favicon.svg">
-<meta property="og:site_name" content="{{SITE_NAME}}">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"{{SITE_NAME}}","alternateName":"DL TikTok","url":"{{SITE_URL}}/"}</script>
 <link rel="stylesheet" href="/static/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"{{SITE_NAME}}","alternateName":"DL TikTok","url":"{{SITE_URL}}/"}</script>
+<script type="application/ld+json">{{FAQ_LD}}</script>
 {{AD_HEAD}}
-<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"How do I download a TikTok video without watermark?","acceptedAnswer":{"@type":"Answer","text":"Copy the TikTok video link, paste it into {{SITE_NAME}}, press Download and choose MP4 (No watermark)."}},
-{"@type":"Question","name":"Is {{SITE_NAME}} free?","acceptedAnswer":{"@type":"Answer","text":"Yes. {{SITE_NAME}} is free and needs no registration or app."}},
-{"@type":"Question","name":"Can I download TikTok audio as MP3?","acceptedAnswer":{"@type":"Answer","text":"Yes. After pasting the link, choose Download MP3 to save only the sound."}},
-{"@type":"Question","name":"Does it work on iPhone?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open {{SITE_NAME}} in Safari, paste the link and download. The file is saved in the Files app (Downloads)."}}
-]}
-</script>
 </head>
 <body>
 <header class="top">
-  <a class="logo" href="/"><span class="dot"></span>{{SITE_NAME}}</a>
-  <nav><a href="#how">How to</a><a href="#faq">FAQ</a></nav>
+  <a class="logo" href="{{HOME}}"><span class="dot"></span>{{SITE_NAME}}</a>
+  <nav><a href="#how">How to</a><a href="#faq">FAQ</a>
+    <select id="lang" aria-label="Language">{{LANG_OPTIONS}}</select>
+  </nav>
 </header>
 
 <main>
   <section class="hero">
-    <h1>TikTok Video Downloader</h1>
-    <p class="sub">Download TikTok videos <b>without watermark</b> in HD, or save the sound as MP3. Free, no login.</p>
+    <h1>{{t.h1}}</h1>
+    <p class="sub">{{t.sub}}</p>
 
     <form id="form" class="box" autocomplete="off">
-      <input id="url" type="url" inputmode="url" placeholder="Paste TikTok link here…" required>
-      <button type="button" id="paste" class="ghost">Paste</button>
-      <button type="submit" id="go" class="primary">Download</button>
+      <input id="url" type="url" inputmode="url" placeholder="{{t.ph}}" required>
+      <button type="button" id="paste" class="ghost">{{t.paste}}</button>
+      <button type="submit" id="go" class="primary">{{t.dl}}</button>
     </form>
     <p id="err" class="err" role="alert" hidden></p>
-    <div id="loading" class="loading" hidden><span class="spin"></span> Fetching video…</div>
+    <div id="loading" class="loading" hidden><span class="spin"></span> {{t.fetching}}</div>
 
     <div id="result" class="result" hidden>
       <img id="thumb" alt="" referrerpolicy="no-referrer">
@@ -51,17 +47,22 @@
         <p id="author" class="author"></p>
         <p id="title" class="title"></p>
         <div class="btns">
-          <button class="primary dl" data-type="mp4">⬇ Download MP4 <small>No watermark</small></button>
-          <button class="hd dl" data-type="hd">★ Download MP4 HD <small>Best quality</small></button>
-          <button class="secondary dl" data-type="mp3">♫ Download MP3</button>
+          <button class="primary dl" data-type="mp4">⬇ {{t.mp4}} <small>{{t.mp4n}}</small></button>
+          <button class="hd dl" data-type="hd">★ {{t.hd}} <small>{{t.hdn}}</small></button>
+          <button class="secondary dl" data-type="mp3">♫ {{t.mp3}}</button>
         </div>
-        <button id="again" class="link">Download another video</button>
+        <button id="again" class="link">{{t.again}}</button>
       </div>
     </div>
 
     <div id="wait" class="wait" hidden>
-      <p class="wait-t"><span class="spin"></span> Preparing your file… <b id="count">5</b></p>
+      <p class="wait-t"><span class="spin"></span> {{t.prep}} <b id="count">3</b></p>
       <div class="ad-slot">{{AD_BANNER}}</div>
+    </div>
+
+    <div id="ready" class="ready" hidden>
+      <p>{{t.saveHint}}</p>
+      <a id="save" class="primary save" href="#" download>💾 {{t.save}}</a>
     </div>
   </section>
 
@@ -77,35 +78,39 @@ atOptions = {
 <script data-cfasync="false" src="https://bauval.org/22/eb4be6832620fe808e343e7d833c2365"></script></div>
 
   <section id="how" class="card">
-    <h2>How to download TikTok videos without watermark</h2>
+    <h2>{{t.howH}}</h2>
     <ol class="steps">
-      <li><b>Copy the link.</b> In TikTok, tap <i>Share</i> → <i>Copy link</i>.</li>
-      <li><b>Paste it here.</b> Paste the link in the box above and tap <i>Download</i>.</li>
-      <li><b>Save the file.</b> Choose MP4 (video, no watermark) or MP3 (sound only).</li>
+      <li>{{t.s1}}</li>
+      <li>{{t.s2}}</li>
+      <li>{{t.s3}}</li>
     </ol>
   </section>
 
   <section class="card features">
-    <div><h3>No watermark</h3><p>Clean videos without the TikTok logo and username.</p></div>
-    <div><h3>HD quality</h3><p>We fetch the best quality TikTok offers for each video.</p></div>
-    <div><h3>MP3 audio</h3><p>Save songs and sounds from any TikTok as MP3.</p></div>
-    <div><h3>Any device</h3><p>iPhone, Android, Windows, Mac – just your browser.</p></div>
+    <div><h3>{{t.f1h}}</h3><p>{{t.f1p}}</p></div>
+    <div><h3>{{t.f2h}}</h3><p>{{t.f2p}}</p></div>
+    <div><h3>{{t.f3h}}</h3><p>{{t.f3p}}</p></div>
+    <div><h3>{{t.f4h}}</h3><p>{{t.f4p}}</p></div>
   </section>
 
   <section id="faq" class="card">
-    <h2>Frequently asked questions</h2>
-    <details><summary>Is {{SITE_NAME}} free?</summary><p>Yes, completely free. No account and no app needed. Light ads keep the service running.</p></details>
-    <details><summary>Where are downloaded videos saved?</summary><p>On Android and PC they go to your Downloads folder. On iPhone (Safari) open the Files app → Downloads.</p></details>
-    <details><summary>Can I download private videos?</summary><p>No. Only public TikTok videos can be downloaded.</p></details>
-    <details><summary>Do you keep copies of the videos?</summary><p>No. Files are deleted from our server right after you download them.</p></details>
-    <details><summary>Can I re-upload downloaded videos?</summary><p>Only download content you own or have permission to use. Respect creators and copyright.</p></details>
+    <h2>{{t.faqH}}</h2>
+    <details><summary>{{t.q1}}</summary><p>{{t.a1}}</p></details>
+    <details><summary>{{t.q2}}</summary><p>{{t.a2}}</p></details>
+    <details><summary>{{t.q3}}</summary><p>{{t.a3}}</p></details>
+    <details><summary>{{t.q4}}</summary><p>{{t.a4}}</p></details>
+  </section>
+
+  <section class="card more">
+    <a href="/tiktok-mp3">TikTok to MP3</a> · <a href="/tiktok-no-watermark">TikTok without watermark</a> · <a href="/tiktok-downloader-iphone">TikTok downloader for iPhone</a>
   </section>
 </main>
 
 <footer>
   <nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a></nav>
-  <p>{{SITE_NAME}} is not affiliated with TikTok or ByteDance.</p>
+  <p>{{t.foot}}</p>
 </footer>
+<script>window.T={{JS_T}};</script>
 <script src="/static/app.js"></script>
 </body>
 </html>

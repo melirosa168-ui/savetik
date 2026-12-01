@@ -1,16 +1,23 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const form = $("form"), input = $("url"), err = $("err"), loading = $("loading"),
-        result = $("result"), wait = $("wait"), count = $("count"), go = $("go");
-  // ---- AD SETTINGS ----
-  // Seconds of countdown (with banner ad) before each download starts
-  const WAIT = { mp4: 3, mp3: 3, hd: 8 };
-  // HD only: Adsterra/Monetag "Direct Link" URL, opened in a new tab when HD is clicked
-  const HD_DIRECT_LINK = "https://araplhn.org/4/ed94fe94df37be90bcee4f3466d32a24";
-  let current = null, busy = false;
+        result = $("result"), wait = $("wait"), count = $("count"), go = $("go"),
+        ready = $("ready"), saveBtn = $("save"), pasteBtn = $("paste");
+  const T = Object.assign({ paste: "Paste", clear: "Clear", eLink: "Please paste a valid TikTok link.",
+    ePaste: "Tap and hold the box above, then choose Paste.", eNot: "The copied text is not a TikTok link." }, window.T || {});
 
+  // ---- AD SETTINGS ----
+  // Seconds of countdown (with banner ad) before the Save button appears
+  const WAIT = { mp4: 3, mp3: 3, hd: 8 };
+  // HD only: Adsterra "Smartlink" opened in a new tab when HD is clicked
+  const HD_DIRECT_LINK = "https://araplhn.org/4/ed94fe94df37be90bcee4f3466d32a24";
+  const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  let current = null, busy = false;
   const show = (el, on) => (el.hidden = !on);
   const fail = (msg) => { err.textContent = msg; show(err, true); };
+  const isTT = (t) => /tiktok\.com\//i.test(t);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function post(path, body) {
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -20,36 +27,37 @@
     return data;
   }
 
-  // Paste / Clear button + auto-start on every paste of a TikTok link
-  const pasteBtn = $("paste");
-  const isTT = (t) => /tiktok\.com\//i.test(t);
-  const go2 = () => (form.requestSubmit ? form.requestSubmit() : go.click());
-  const setBtn = () => { pasteBtn.textContent = input.value.trim() ? "Clear" : "Paste"; };
+  // ---- language switcher ----
+  const langSel = $("lang");
+  if (langSel) langSel.addEventListener("change", () => { location.href = langSel.value; });
+
+  // ---- Paste / Clear + auto-start on every paste ----
+  const submit = () => (form.requestSubmit ? form.requestSubmit() : go.click());
+  const setBtn = () => { pasteBtn.textContent = input.value.trim() ? T.clear : T.paste; };
   input.addEventListener("input", setBtn);
-  input.addEventListener("paste", () => setTimeout(() => { setBtn(); if (isTT(input.value)) go2(); }, 60));
+  input.addEventListener("paste", () => setTimeout(() => { setBtn(); if (isTT(input.value)) submit(); }, 60));
   pasteBtn.addEventListener("click", async () => {
     show(err, false);
-    if (input.value.trim()) {
-      input.value = ""; current = null; setBtn(); show(result, false); input.focus();
-      return;
-    }
+    if (input.value.trim()) { reset(); input.focus(); return; }
     try {
       const t = ((await navigator.clipboard.readText()) || "").trim();
       if (!t) throw new Error("empty");
       input.value = t; setBtn();
-      if (isTT(t)) go2(); else fail("The copied text is not a TikTok link.");
-    } catch (_) {
-      input.focus();
-      fail("Tap and hold the box above, then choose Paste.");
-    }
+      if (isTT(t)) submit(); else fail(T.eNot);
+    } catch (_) { input.focus(); fail(T.ePaste); }
   });
+
+  function reset() {
+    current = null; input.value = ""; setBtn();
+    show(result, false); show(ready, false); show(wait, false);
+  }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (busy) return;
-    show(err, false); show(result, false); show(wait, false);
+    show(err, false); show(result, false); show(wait, false); show(ready, false);
     const url = input.value.trim();
-    if (!/tiktok\.com\//i.test(url)) return fail("Please paste a valid TikTok link.");
+    if (!isTT(url)) return fail(T.eLink);
     busy = true; go.disabled = true; show(loading, true);
     try {
       current = await post("/api/info", { url });
@@ -62,29 +70,50 @@
     finally { busy = false; go.disabled = false; show(loading, false); }
   });
 
+  // Countdown on the real clock. If the visitor leaves for the ad tab,
+  // the wait is over as soon as they come back.
+  function adWait(seconds) {
+    const end = Date.now() + seconds * 1000;
+    let left = false;
+    const onVis = () => { if (document.hidden) left = true; };
+    document.addEventListener("visibilitychange", onVis);
+    return new Promise((res) => {
+      const tick = () => {
+        const s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        count.textContent = s;
+        if (!document.hidden && (s === 0 || left)) {
+          document.removeEventListener("visibilitychange", onVis);
+          return res();
+        }
+        setTimeout(tick, 250);
+      };
+      tick();
+    });
+  }
+
   document.querySelectorAll(".dl").forEach((btn) => btn.addEventListener("click", async () => {
-    // the click itself also triggers the popunder script (if installed)
+    // the click itself also triggers the popunder script
     if (busy || !current) return;
-    busy = true; show(err, false); show(result, false); show(wait, true);
     const type = btn.dataset.type;
     if (type === "hd" && HD_DIRECT_LINK) window.open(HD_DIRECT_LINK, "_blank", "noopener");
-    let n = WAIT[type] || 5; count.textContent = n;
-    const timer = new Promise((res) => {
-      const t = setInterval(() => { n--; count.textContent = Math.max(n, 0); if (n <= 0) { clearInterval(t); res(); } }, 1000);
-    });
+    busy = true; show(err, false); show(ready, false); show(result, false); show(wait, true);
+    const job = post("/api/prepare", { id: current.id, type }); // starts right away
+    job.catch(() => {});
     try {
-      const [file] = await Promise.all([post("/api/prepare", { id: current.id, type }), timer]);
-      const a = document.createElement("a");
-      a.href = "/api/file/" + file.token; a.download = file.name;
-      document.body.appendChild(a); a.click(); a.remove();
-      show(result, true);
+      await adWait(WAIT[type] || 3);
+      const file = await job;
+      saveBtn.href = "/api/file/" + file.token;
+      saveBtn.setAttribute("download", file.name);
+      show(wait, false); show(ready, true); show(result, true);
+      if (!IOS) { await sleep(150); saveBtn.click(); }  // desktop/Android: save starts by itself
+      ready.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (ex) {
-      await timer; fail(ex.message); show(result, true);
-    } finally { busy = false; show(wait, false); }
+      show(wait, false); fail(ex.message); show(result, true);
+    } finally { busy = false; }
   }));
 
   $("again").addEventListener("click", () => {
-    current = null; input.value = ""; setBtn(); show(result, false); show(err, false); input.focus();
+    reset(); show(err, false); input.focus();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 })();
