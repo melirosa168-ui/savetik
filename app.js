@@ -13,6 +13,19 @@
   const HD_DIRECT_LINK = "https://araplhn.org/4/ed94fe94df37be90bcee4f3466d32a24";
   const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
+  // Social Bar: loads only after a file is ready, once per visit
+  const SOCIAL_BAR = "https://bellnewyork.org/14/d1370e350825d7e3b6d41d9c42bf1f90";
+  let sbDone = false;
+  function socialBar() {
+    try { if (sessionStorage.getItem("sb")) sbDone = true; else sessionStorage.setItem("sb", "1"); } catch (_) {}
+    if (sbDone) return;
+    sbDone = true;
+    const s = document.createElement("script");
+    s.setAttribute("data-cfasync", "false");
+    s.src = SOCIAL_BAR;
+    document.body.appendChild(s);
+  }
+
   let current = null, busy = false;
   const show = (el, on) => (el.hidden = !on);
   const fail = (msg) => { err.textContent = msg; show(err, true); };
@@ -107,6 +120,7 @@
       show(wait, false); show(ready, true); show(result, true);
       if (!IOS) { await sleep(150); saveBtn.click(); }  // desktop/Android: save starts by itself
       ready.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(socialBar, 2500);
     } catch (ex) {
       show(wait, false); fail(ex.message); show(result, true);
     } finally { busy = false; }
