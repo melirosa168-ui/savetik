@@ -8,7 +8,7 @@
 
   // ---- AD SETTINGS ----
   // Seconds of countdown (with banner ad) before the Save button appears
-  const WAIT = { mp4: 3, mp3: 3, hd: 8 };
+  const WAIT = { mp4: 3, mp3: 3, hd: 8, photo: 4 };
   // HD only: Adsterra "Smartlink" opened in a new tab when HD is clicked
   const HD_DIRECT_LINK = "https://ardance.org/4/12eb6712be289badb5561e345197f9ff";
   const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -60,7 +60,10 @@
     } catch (_) { input.focus(); fail(T.ePaste); }
   });
 
+  const gallery = $("gallery");
+  function home() { result.after(wait); wait.after(ready); }  // put wait/save back under the result
   function reset() {
+    home(); gallery.innerHTML = ""; show(gallery, false);
     current = null; input.value = ""; setBtn();
     show(result, false); show(ready, false); show(wait, false);
   }
@@ -78,6 +81,24 @@
       show($("thumb"), !!current.thumbnail);
       $("author").textContent = current.author ? "@" + current.author : "";
       $("title").textContent = current.title;
+      const isPh = current.type === "photos";
+      document.querySelectorAll('.dl[data-type="mp4"],.dl[data-type="hd"]').forEach((b) => show(b, !isPh));
+      show(document.querySelector('.dl[data-type="mp3"]'), !isPh || current.music);
+      home(); gallery.innerHTML = "";
+      if (isPh) {
+        $("title").textContent = (current.count + " " + (T.photos || "Photos")) + (current.title ? " · " + current.title : "");
+        for (let i = 0; i < current.count; i++) {
+          const d = document.createElement("div"); d.className = "ph";
+          const im = document.createElement("img"); im.loading = "lazy"; im.alt = "";
+          im.src = "/api/photo/" + current.id + "/" + i + "?inline=1";
+          const n = document.createElement("span"); n.className = "num"; n.textContent = i + 1;
+          const b = document.createElement("button"); b.className = "primary";
+          b.textContent = "⬇ " + (T.photo || "Download") + " " + (i + 1);
+          b.addEventListener("click", () => savePhoto(i));
+          d.append(im, n, b); gallery.append(d);
+        }
+      }
+      show(gallery, isPh);
       show(result, true);
     } catch (ex) { fail(ex.message); }
     finally { busy = false; go.disabled = false; show(loading, false); }
@@ -108,6 +129,7 @@
     // the click itself also triggers the popunder script
     if (busy || !current) return;
     const type = btn.dataset.type;
+    home();
     if (type === "hd" && HD_DIRECT_LINK) window.open(HD_DIRECT_LINK, "_blank", "noopener");
     busy = true; show(err, false); show(ready, false); show(result, false); show(wait, true);
     const job = post("/api/prepare", { id: current.id, type }); // starts right away
@@ -125,6 +147,25 @@
       show(wait, false); fail(ex.message); show(result, true);
     } finally { busy = false; }
   }));
+
+  // Photo posts: every photo is its own download, each with an ad + short wait
+  async function savePhoto(i) {
+    if (busy || !current) return;
+    if (HD_DIRECT_LINK) window.open(HD_DIRECT_LINK, "_blank", "noopener");
+    busy = true; show(err, false); show(ready, false);
+    const card = gallery.children[i]; card.after(wait); wait.after(ready); show(wait, true);
+    wait.scrollIntoView({ behavior: "smooth", block: "center" });
+    try {
+      await adWait(WAIT.photo);
+      saveBtn.href = "/api/photo/" + current.id + "/" + i;
+      saveBtn.setAttribute("download", "");
+      show(wait, false); show(ready, true);
+      if (!IOS) { await sleep(150); saveBtn.click(); }
+      ready.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(socialBar, 2500);
+    } catch (ex) { show(wait, false); fail(ex.message); }
+    finally { busy = false; }
+  }
 
   $("again").addEventListener("click", () => {
     reset(); show(err, false); input.focus();
