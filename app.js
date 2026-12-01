@@ -6,7 +6,7 @@
   // Seconds of countdown (with banner ad) before each download starts
   const WAIT = { mp4: 5, mp3: 5, hd: 12 };
   // HD only: Adsterra/Monetag "Direct Link" URL, opened in a new tab when HD is clicked
-  const HD_DIRECT_LINK = "";
+  const HD_DIRECT_LINK = "https://araplhn.org/4/ed94fe94df37be90bcee4f3466d32a24";
   let current = null, busy = false;
 
   const show = (el, on) => (el.hidden = !on);
