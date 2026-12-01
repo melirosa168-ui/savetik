@@ -28,6 +28,9 @@ CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "contact@example.com")
 RATE_PER_MIN = int(os.getenv("RATE_PER_MIN", "12"))
 MAX_PARALLEL = int(os.getenv("MAX_PARALLEL", "4"))
 MAX_FILESIZE = int(os.getenv("MAX_FILESIZE_MB", "300")) * 1024 * 1024
+# Instagram only gives sound to logged-in requests: it turns on when a cookies file is set
+IG_COOKIES = os.getenv("IG_COOKIES_FILE", "")
+IG_ENABLED = bool(IG_COOKIES) and Path(IG_COOKIES).exists()
 FILE_TTL = 15 * 60  # seconds a prepared file / info stays valid
 
 BASE = Path(__file__).parent
@@ -81,6 +84,10 @@ def extract_url(text: str) -> str:
     return m.group(0).rstrip(".,)")
 
 
+def is_ig(url: str) -> bool:
+    return "instagram.com" in url or "instagr.am" in url
+
+
 def safe_name(s: str, limit: int = 60) -> str:
     s = re.sub(r"[^\w\s-]", "", s or "", flags=re.UNICODE).strip()
     s = re.sub(r"\s+", "_", s)[:limit]
@@ -99,12 +106,11 @@ BASE_OPTS = {
 
 
 def _get_info(url: str) -> dict:
-    with yt_dlp.YoutubeDL(BASE_OPTS) as ydl:
+    opts = dict(BASE_OPTS)
+    if is_ig(url) and IG_ENABLED:
+        opts["cookiefile"] = IG_COOKIES
+    with yt_dlp.YoutubeDL(opts) as ydl:
         return ydl.extract_info(url, download=False)
-
-
-def is_ig(url: str) -> bool:
-    return "instagram.com" in url or "instagr.am" in url
 
 
 def _download(url: str, kind: str, workdir: Path, info: dict | None = None) -> Path:
@@ -171,6 +177,8 @@ class PrepReq(BaseModel):
 async def api_info(body: InfoReq, req: Request):
     rate_limit(req)
     url = extract_url(body.url)
+    if is_ig(url) and not IG_ENABLED:
+        raise HTTPException(400, "Instagram downloads are coming soon. For now, please paste a TikTok link.")
     try:
         async with _sem:
             info = await asyncio.wait_for(asyncio.to_thread(_get_info, url), 40)
@@ -179,8 +187,6 @@ async def api_info(body: InfoReq, req: Request):
     except Exception as e:  # noqa: BLE001
         print(f"[info error] {url}: {e!r}", flush=True)
         raise HTTPException(422, friendly_error(e))
-    if is_ig(url):  # TEMP debug
-        print("[ig formats]", [(f.get("format_id"), f.get("vcodec"), f.get("acodec"), f.get("height")) for f in info.get("formats", [])], flush=True)
     vid = secrets.token_urlsafe(10)
     rec = {"url": info.get("webpage_url") or url, "info": info, "t": time.time()}
     _infos[vid] = rec
