@@ -16,6 +16,7 @@ h1{font-size:clamp(28px,6vw,44px);margin:0 0 8px;line-height:1.15}
 button{font:inherit;border:0;border-radius:10px;cursor:pointer;padding:12px 18px;font-weight:700}
 button:disabled{opacity:.6;cursor:wait}
 .primary{background:var(--pink);color:#fff}
+.hd{background:linear-gradient(90deg,#25f4ee,#7b61ff);color:#0f0f14}
 .secondary{background:#2a2a36;color:#fff}
 .ghost{background:transparent;color:var(--mut);border:1px solid var(--line)}
 .link{background:none;color:var(--mut);text-decoration:underline;font-weight:400;padding:8px 0}
