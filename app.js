@@ -8,17 +8,17 @@
 
   // ---- AD SETTINGS ----
   // Seconds of countdown (with banner ad) before the Save button appears
-  const WAIT = { mp4: 3, mp3: 3, hd: 8, photo: 4 };
+  const WAIT = { mp4: 0, mp3: 5, hd: 5, photo: 5 };
   // HD only: Adsterra "Smartlink" opened in a new tab when HD is clicked
-  const HD_DIRECT_LINK = "https://ardance.org/4/12eb6712be289badb5561e345197f9ff";
+  const HD_DIRECT_LINK = "";  // no new tabs
   const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
   // Social Bar: loads only after a file is ready, once per visit
-  const SOCIAL_BAR = "https://bellnewyork.org/14/124d8d6ae618081b30f2a6fc9927201f";
+  const SOCIAL_BAR = "";  // off
   let sbDone = false;
   function socialBar() {
     try { if (sessionStorage.getItem("sb")) sbDone = true; else sessionStorage.setItem("sb", "1"); } catch (_) {}
-    if (sbDone) return;
+    if (sbDone || !SOCIAL_BAR) return;
     sbDone = true;
     const s = document.createElement("script");
     s.setAttribute("data-cfasync", "false");
