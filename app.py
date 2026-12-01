@@ -1,0 +1,240 @@
+"""DLTikTok — TikTok downloader backend (FastAPI + yt-dlp).
+
+Flow:  POST /api/info {url}            -> video info + id
+       POST /api/prepare {id, type}     -> server downloads file (mp4 / mp3), returns token
+       GET  /api/file/{token}           -> sends the file, then deletes it
+"""
+import asyncio
+import os
+import re
+import secrets
+import shutil
+import time
+from pathlib import Path
+
+import yt_dlp
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from starlette.background import BackgroundTask
+
+SITE_NAME = os.getenv("SITE_NAME", "DLTikTok")
+SITE_URL = os.getenv("SITE_URL", "https://example.com").rstrip("/")
+CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "contact@example.com")
+RATE_PER_MIN = int(os.getenv("RATE_PER_MIN", "12"))
+MAX_PARALLEL = int(os.getenv("MAX_PARALLEL", "4"))
+MAX_FILESIZE = int(os.getenv("MAX_FILESIZE_MB", "300")) * 1024 * 1024
+FILE_TTL = 15 * 60  # seconds a prepared file / info stays valid
+
+BASE = Path(__file__).parent
+STATIC = BASE / "static"
+TMP = Path(os.getenv("TMP_DIR", "/tmp/dltiktok"))
+TMP.mkdir(parents=True, exist_ok=True)
+
+TIKTOK_RE = re.compile(r"https?://(?:[a-z0-9-]+\.)*tiktok\.com/[^\s\"'<>]+", re.I)
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+_hits: dict[str, list[float]] = {}
+_infos: dict[str, dict] = {}   # id -> {url, info, t}
+_files: dict[str, dict] = {}   # token -> {path, name, t}
+_sem = asyncio.Semaphore(MAX_PARALLEL)
+
+
+# ---------- helpers ----------
+def client_ip(req: Request) -> str:
+    return (req.headers.get("cf-connecting-ip")
+            or req.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            or (req.client.host if req.client else "?"))
+
+
+def rate_limit(req: Request):
+    ip, now = client_ip(req), time.time()
+    q = [t for t in _hits.get(ip, []) if now - t < 60]
+    if len(q) >= RATE_PER_MIN:
+        raise HTTPException(429, "Too many requests. Please wait a minute and try again.")
+    q.append(now)
+    _hits[ip] = q
+
+
+def extract_url(text: str) -> str:
+    m = TIKTOK_RE.search(text or "")
+    if not m:
+        raise HTTPException(400, "Please paste a valid TikTok link (tiktok.com or vm.tiktok.com).")
+    return m.group(0).rstrip(".,)")
+
+
+def safe_name(s: str, limit: int = 60) -> str:
+    s = re.sub(r"[^\w\s-]", "", s or "", flags=re.UNICODE).strip()
+    s = re.sub(r"\s+", "_", s)[:limit]
+    return s or "tiktok"
+
+
+BASE_OPTS = {
+    "quiet": True,
+    "no_warnings": True,
+    "noplaylist": True,
+    "socket_timeout": 20,
+    "max_filesize": MAX_FILESIZE,
+    "http_headers": {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                                   "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"},
+}
+
+
+def _get_info(url: str) -> dict:
+    with yt_dlp.YoutubeDL(BASE_OPTS) as ydl:
+        return ydl.extract_info(url, download=False)
+
+
+def _download(url: str, kind: str, workdir: Path) -> Path:
+    opts = dict(BASE_OPTS)
+    opts["outtmpl"] = str(workdir / "file.%(ext)s")
+    if kind == "mp3":
+        opts["format"] = "bestaudio/best"
+        opts["postprocessors"] = [{"key": "FFmpegExtractAudio",
+                                   "preferredcodec": "mp3", "preferredquality": "192"}]
+    else:
+        # skip the watermarked variant TikTok also offers
+        opts["format"] = "best[format_note!*=watermark][vcodec!=none]/best[vcodec!=none]/best"
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        ydl.download([url])
+    files = [p for p in workdir.iterdir() if p.is_file() and not p.name.endswith(".part")]
+    if not files:
+        raise RuntimeError("no file produced")
+    return max(files, key=lambda p: p.stat().st_size)
+
+
+def friendly_error(e: Exception) -> str:
+    msg = str(e).lower()
+    if "private" in msg or "login" in msg:
+        return "This video is private or needs login, so it can't be downloaded."
+    if "not available" in msg or "404" in msg or "unable to find" in msg or "unsupported url" in msg:
+        return "Video not found. Check that the link is correct and the video still exists."
+    if "photo" in msg or "slideshow" in msg:
+        return "This post type (photo slideshow) isn't supported yet. Try a video link."
+    if "file is larger" in msg:
+        return "This video is too large to download."
+    return "Couldn't fetch this video right now. Please try again in a moment."
+
+
+# ---------- API ----------
+class InfoReq(BaseModel):
+    url: str
+
+
+class PrepReq(BaseModel):
+    id: str
+    type: str = "mp4"
+
+
+@app.post("/api/info")
+async def api_info(body: InfoReq, req: Request):
+    rate_limit(req)
+    url = extract_url(body.url)
+    try:
+        async with _sem:
+            info = await asyncio.wait_for(asyncio.to_thread(_get_info, url), 40)
+    except asyncio.TimeoutError:
+        raise HTTPException(504, "TikTok is responding slowly. Please try again.")
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(422, friendly_error(e))
+    vid = secrets.token_urlsafe(10)
+    _infos[vid] = {"url": info.get("webpage_url") or url, "info": info, "t": time.time()}
+    return {
+        "id": vid,
+        "title": (info.get("title") or info.get("description") or "TikTok video")[:150],
+        "author": info.get("uploader") or info.get("creator") or "",
+        "thumbnail": info.get("thumbnail") or "",
+        "duration": info.get("duration") or 0,
+    }
+
+
+@app.post("/api/prepare")
+async def api_prepare(body: PrepReq, req: Request):
+    rate_limit(req)
+    kind = "mp3" if body.type == "mp3" else "mp4"
+    rec = _infos.get(body.id)
+    if not rec or time.time() - rec["t"] > FILE_TTL:
+        raise HTTPException(410, "This link expired. Please paste the TikTok link again.")
+    token = secrets.token_urlsafe(16)
+    workdir = TMP / token
+    workdir.mkdir()
+    try:
+        async with _sem:
+            path = await asyncio.wait_for(asyncio.to_thread(_download, rec["url"], kind, workdir), 120)
+    except Exception as e:  # noqa: BLE001
+        shutil.rmtree(workdir, ignore_errors=True)
+        if isinstance(e, asyncio.TimeoutError):
+            raise HTTPException(504, "Download took too long. Please try again.")
+        raise HTTPException(422, friendly_error(e))
+    info = rec["info"]
+    name = f"{SITE_NAME}_{safe_name(info.get('uploader') or '')}_{info.get('id', '')}.{path.suffix.lstrip('.')}"
+    _files[token] = {"path": path, "name": name, "t": time.time()}
+    return {"token": token, "name": name, "size": path.stat().st_size}
+
+
+@app.get("/api/file/{token}")
+async def api_file(token: str):
+    rec = _files.pop(token, None)
+    if not rec or not rec["path"].exists():
+        raise HTTPException(404, "File expired. Please download again.")
+    media = "audio/mpeg" if rec["path"].suffix == ".mp3" else "video/mp4"
+    return FileResponse(rec["path"], media_type=media, filename=rec["name"],
+                        background=BackgroundTask(shutil.rmtree, rec["path"].parent, True))
+
+
+# ---------- pages ----------
+def render(page: str) -> HTMLResponse:
+    html = (STATIC / page).read_text(encoding="utf-8")
+    html = html.replace("{{SITE_NAME}}", SITE_NAME).replace("{{SITE_URL}}", SITE_URL).replace("CONTACT_EMAIL", CONTACT_EMAIL)
+    ads = BASE / "ads"
+    for slot in ("head", "banner"):
+        f = ads / f"{slot}.html"
+        html = html.replace(f"{{{{AD_{slot.upper()}}}}}", f.read_text(encoding="utf-8").strip() if f.exists() else "")
+    return HTMLResponse(html)
+
+
+@app.get("/", response_class=HTMLResponse)
+async def home():
+    return render("index.html")
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
+async def robots():
+    return f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {SITE_URL}/sitemap.xml\n"
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap():
+    urls = "".join(f"<url><loc>{SITE_URL}/{p}</loc></url>" for p in ("", "privacy", "terms", "dmca", "contact"))
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return HTMLResponse(xml, media_type="application/xml")
+
+
+@app.get("/{page}", response_class=HTMLResponse)
+async def legal(page: str):
+    if page in ("privacy", "terms", "dmca", "contact"):
+        return render(f"{page}.html")
+    raise HTTPException(404)
+
+
+# ---------- cleanup ----------
+async def _janitor():
+    while True:
+        now = time.time()
+        for d in (_infos, _files):
+            for k in [k for k, v in d.items() if now - v["t"] > FILE_TTL]:
+                d.pop(k, None)
+        for p in TMP.iterdir():
+            if now - p.stat().st_mtime > FILE_TTL:
+                shutil.rmtree(p, ignore_errors=True)
+        for ip in [ip for ip, q in _hits.items() if not q or now - q[-1] > 120]:
+            _hits.pop(ip, None)
+        await asyncio.sleep(120)
+
+
+@app.on_event("startup")
+async def _start():
+    asyncio.create_task(_janitor())

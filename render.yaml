@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: dltiktok
+    runtime: docker
+    plan: free
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: SITE_NAME
+        value: DLTikTok
+      - key: SITE_URL
+        value: https://dltiktok.onrender.com
+      - key: CONTACT_EMAIL
+        value: contact@example.com
+      - key: MAX_PARALLEL
+        value: "2"

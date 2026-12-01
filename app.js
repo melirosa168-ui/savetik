@@ -1,0 +1,65 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const form = $("form"), input = $("url"), err = $("err"), loading = $("loading"),
+        result = $("result"), wait = $("wait"), count = $("count"), go = $("go");
+  const WAIT_SECONDS = 5;   // countdown shown with the banner ad
+  let current = null, busy = false;
+
+  const show = (el, on) => (el.hidden = !on);
+  const fail = (msg) => { err.textContent = msg; show(err, true); };
+
+  async function post(path, body) {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let data = {};
+    try { data = await r.json(); } catch (_) {}
+    if (!r.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+    return data;
+  }
+
+  $("paste").addEventListener("click", async () => {
+    try { input.value = (await navigator.clipboard.readText()).trim(); input.focus(); }
+    catch (_) { input.focus(); fail("Your browser blocked paste. Long-press the box and choose Paste."); }
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    show(err, false); show(result, false); show(wait, false);
+    const url = input.value.trim();
+    if (!/tiktok\.com\//i.test(url)) return fail("Please paste a valid TikTok link.");
+    busy = true; go.disabled = true; show(loading, true);
+    try {
+      current = await post("/api/info", { url });
+      $("thumb").src = current.thumbnail || "";
+      show($("thumb"), !!current.thumbnail);
+      $("author").textContent = current.author ? "@" + current.author : "";
+      $("title").textContent = current.title;
+      show(result, true);
+    } catch (ex) { fail(ex.message); }
+    finally { busy = false; go.disabled = false; show(loading, false); }
+  });
+
+  document.querySelectorAll(".dl").forEach((btn) => btn.addEventListener("click", async () => {
+    // the click itself also triggers the popunder script (if installed)
+    if (busy || !current) return;
+    busy = true; show(err, false); show(result, false); show(wait, true);
+    let n = WAIT_SECONDS; count.textContent = n;
+    const timer = new Promise((res) => {
+      const t = setInterval(() => { n--; count.textContent = Math.max(n, 0); if (n <= 0) { clearInterval(t); res(); } }, 1000);
+    });
+    try {
+      const [file] = await Promise.all([post("/api/prepare", { id: current.id, type: btn.dataset.type }), timer]);
+      const a = document.createElement("a");
+      a.href = "/api/file/" + file.token; a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      show(result, true);
+    } catch (ex) {
+      await timer; fail(ex.message); show(result, true);
+    } finally { busy = false; show(wait, false); }
+  }));
+
+  $("again").addEventListener("click", () => {
+    current = null; input.value = ""; show(result, false); show(err, false); input.focus();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+})();
