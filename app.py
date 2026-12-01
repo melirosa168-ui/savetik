@@ -179,6 +179,8 @@ async def api_info(body: InfoReq, req: Request):
     except Exception as e:  # noqa: BLE001
         print(f"[info error] {url}: {e!r}", flush=True)
         raise HTTPException(422, friendly_error(e))
+    if is_ig(url):  # TEMP debug
+        print("[ig formats]", [(f.get("format_id"), f.get("vcodec"), f.get("acodec"), f.get("height")) for f in info.get("formats", [])], flush=True)
     vid = secrets.token_urlsafe(10)
     rec = {"url": info.get("webpage_url") or url, "info": info, "t": time.time()}
     _infos[vid] = rec
