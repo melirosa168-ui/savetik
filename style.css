@@ -56,3 +56,12 @@ footer nav a{margin:0 10px}
 #lang{margin-left:14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
 .more{text-align:center;color:var(--mut);font-size:15px}.more a{color:var(--mut)}
 .back{display:inline-block;margin-bottom:14px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--cyan);text-decoration:none;font-weight:600;font-size:15px}
+
+.result{flex-wrap:wrap}
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;width:100%;margin-top:14px}
+@media(min-width:640px){.gallery{grid-template-columns:repeat(3,1fr)}}
+.gallery .ph{position:relative;display:flex;flex-direction:column;gap:6px}
+.gallery img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#222}
+.gallery .num{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.65);color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.gallery button{width:100%;padding:10px 8px;font-size:15px}
+.gallery .wait,.gallery .ready{grid-column:1/-1;margin:0}
