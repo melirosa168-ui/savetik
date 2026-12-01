@@ -10,11 +10,11 @@
   // Seconds of countdown (with banner ad) before the Save button appears
   const WAIT = { mp4: 3, mp3: 3, hd: 8 };
   // HD only: Adsterra "Smartlink" opened in a new tab when HD is clicked
-  const HD_DIRECT_LINK = "https://araplhn.org/4/ed94fe94df37be90bcee4f3466d32a24";
+  const HD_DIRECT_LINK = "https://ardance.org/4/12eb6712be289badb5561e345197f9ff";
   const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
   // Social Bar: loads only after a file is ready, once per visit
-  const SOCIAL_BAR = "https://bellnewyork.org/14/d1370e350825d7e3b6d41d9c42bf1f90";
+  const SOCIAL_BAR = "https://bellnewyork.org/14/124d8d6ae618081b30f2a6fc9927201f";
   let sbDone = false;
   function socialBar() {
     try { if (sessionStorage.getItem("sb")) sbDone = true; else sessionStorage.setItem("sb", "1"); } catch (_) {}
