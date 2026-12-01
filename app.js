@@ -20,9 +20,28 @@
     return data;
   }
 
-  $("paste").addEventListener("click", async () => {
-    try { input.value = (await navigator.clipboard.readText()).trim(); input.focus(); }
-    catch (_) { input.focus(); fail("Your browser blocked paste. Long-press the box and choose Paste."); }
+  // Paste / Clear button + auto-start on every paste of a TikTok link
+  const pasteBtn = $("paste");
+  const isTT = (t) => /tiktok\.com\//i.test(t);
+  const go2 = () => (form.requestSubmit ? form.requestSubmit() : go.click());
+  const setBtn = () => { pasteBtn.textContent = input.value.trim() ? "Clear" : "Paste"; };
+  input.addEventListener("input", setBtn);
+  input.addEventListener("paste", () => setTimeout(() => { setBtn(); if (isTT(input.value)) go2(); }, 60));
+  pasteBtn.addEventListener("click", async () => {
+    show(err, false);
+    if (input.value.trim()) {
+      input.value = ""; current = null; setBtn(); show(result, false); input.focus();
+      return;
+    }
+    try {
+      const t = ((await navigator.clipboard.readText()) || "").trim();
+      if (!t) throw new Error("empty");
+      input.value = t; setBtn();
+      if (isTT(t)) go2(); else fail("The copied text is not a TikTok link.");
+    } catch (_) {
+      input.focus();
+      fail("Tap and hold the box above, then choose Paste.");
+    }
   });
 
   form.addEventListener("submit", async (e) => {
@@ -65,7 +84,7 @@
   }));
 
   $("again").addEventListener("click", () => {
-    current = null; input.value = ""; show(result, false); show(err, false); input.focus();
+    current = null; input.value = ""; setBtn(); show(result, false); show(err, false); input.focus();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 })();
