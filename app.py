@@ -402,7 +402,7 @@ def render_home(code: str = "en", slug: str | None = None) -> HTMLResponse:
     t = dict(LANGS.get(code) or LANGS.get("en") or {})
     canon = lang_url(code)
     if slug:
-        t.update(PAGES[slug])
+        t.update({k: v for k, v in PAGES[slug].items() if k != "lang"})
         canon = f"{SITE_URL}/{slug}"
     t = {k: v.replace("{name}", SITE_NAME) for k, v in t.items()}
     html = (STATIC / "index.html").read_text(encoding="utf-8")
@@ -487,7 +487,7 @@ async def legal(page: str):
     if page in LANGS and page != "en":
         return render_home(page)
     if page in PAGES:
-        return render_home("en", page)
+        return render_home(PAGES[page].get("lang", "en"), page)
     raise HTTPException(404)
 
 
