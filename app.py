@@ -95,9 +95,13 @@ def _download(url: str, kind: str, workdir: Path) -> Path:
         opts["format"] = "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio",
                                    "preferredcodec": "mp3", "preferredquality": "192"}]
-    else:
-        # skip the watermarked variant TikTok also offers
+    elif kind == "hd":
+        # best quality, skipping the watermarked variant TikTok also offers
         opts["format"] = "best[format_note!*=watermark][vcodec!=none]/best[vcodec!=none]/best"
+    else:
+        # normal: smaller file (up to ~540p), no watermark
+        opts["format"] = ("best[height<=576][format_note!*=watermark][vcodec!=none]/"
+                          "worst[format_note!*=watermark][vcodec!=none]/best[vcodec!=none]/best")
     with yt_dlp.YoutubeDL(opts) as ydl:
         ydl.download([url])
     files = [p for p in workdir.iterdir() if p.is_file() and not p.name.endswith(".part")]
@@ -154,7 +158,7 @@ async def api_info(body: InfoReq, req: Request):
 @app.post("/api/prepare")
 async def api_prepare(body: PrepReq, req: Request):
     rate_limit(req)
-    kind = "mp3" if body.type == "mp3" else "mp4"
+    kind = body.type if body.type in ("mp3", "hd") else "mp4"
     rec = _infos.get(body.id)
     if not rec or time.time() - rec["t"] > FILE_TTL:
         raise HTTPException(410, "This link expired. Please paste the TikTok link again.")
@@ -170,7 +174,8 @@ async def api_prepare(body: PrepReq, req: Request):
             raise HTTPException(504, "Download took too long. Please try again.")
         raise HTTPException(422, friendly_error(e))
     info = rec["info"]
-    name = f"{SITE_NAME}_{safe_name(info.get('uploader') or '')}_{info.get('id', '')}.{path.suffix.lstrip('.')}"
+    tag = "_HD" if kind == "hd" else ""
+    name = f"{SITE_NAME}_{safe_name(info.get('uploader') or '')}_{info.get('id', '')}{tag}.{path.suffix.lstrip('.')}"
     _files[token] = {"path": path, "name": name, "t": time.time()}
     return {"token": token, "name": name, "size": path.stat().st_size}
 
