@@ -52,7 +52,7 @@ async def canonical_host(request: Request, call_next):
     host = (request.headers.get("host") or "").split(":")[0]
     path = request.url.path
     if (host.endswith(".onrender.com") and SITE_URL.startswith("https://") and request.method == "GET"
-            and not path.startswith("/api/") and path != "/robots.txt"):
+            and not path.startswith("/api/") and path not in ("/robots.txt", "/ads.txt")):
         q = f"?{request.url.query}" if request.url.query else ""
         return RedirectResponse(SITE_URL + path + q, status_code=301)
     return await call_next(request)
@@ -457,6 +457,14 @@ FAVICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">'
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     return HTMLResponse(FAVICON, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
+ADSENSE_PUB = os.getenv("ADSENSE_PUB", "pub-7342654022404349")
+
+
+@app.api_route("/ads.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse, include_in_schema=False)
+async def ads_txt():
+    return f"google.com, {ADSENSE_PUB}, DIRECT, f08c47fec0942fa0\n"
 
 
 @app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse, include_in_schema=False)
