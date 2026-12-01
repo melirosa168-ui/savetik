@@ -34,7 +34,7 @@ STATIC = BASE / "static"
 TMP = Path(os.getenv("TMP_DIR", "/tmp/dltiktok"))
 TMP.mkdir(parents=True, exist_ok=True)
 
-TIKTOK_RE = re.compile(r"https?://(?:[a-z0-9-]+\.)*tiktok\.com/[^\s\"'<>]+", re.I)
+TIKTOK_RE = re.compile(r"https?://(?:[a-z0-9-]+\.)*(?:tiktok\.com|instagram\.com|instagr\.am)/[^\s\"'<>]+", re.I)
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -76,7 +76,7 @@ def rate_limit(req: Request):
 def extract_url(text: str) -> str:
     m = TIKTOK_RE.search(text or "")
     if not m:
-        raise HTTPException(400, "Please paste a valid TikTok link (tiktok.com or vm.tiktok.com).")
+        raise HTTPException(400, "Please paste a valid TikTok or Instagram link.")
     return m.group(0).rstrip(".,)")
 
 
