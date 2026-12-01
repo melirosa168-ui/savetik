@@ -20,7 +20,7 @@
 <script type="application/ld+json">{{FAQ_LD}}</script>
 {{AD_HEAD}}
 </head>
-<body>
+<body class="has-anchor">
 <header class="top">
   <a class="logo" href="{{HOME}}"><span class="dot"></span>{{SITE_NAME}}</a>
   <nav><a href="#how">How to</a><a href="#faq">FAQ</a>
@@ -41,6 +41,7 @@
     </form>
     <p id="err" class="err" role="alert" hidden></p>
     <div id="loading" class="loading" hidden><span class="spin"></span> {{t.fetching}}</div>
+    <div class="ad-slot ad-top">{{AD_BANNER}}</div>
 
     <div id="result" class="result" hidden>
       <img id="thumb" alt="" referrerpolicy="no-referrer">
@@ -59,7 +60,8 @@
 
     <div id="wait" class="wait" hidden>
       <p class="wait-t"><span class="spin"></span> {{t.prep}} <b id="count">3</b></p>
-      <div class="ad-slot">{{AD_BANNER}}</div>
+      <div class="ad-slot ad-native"><script async data-cfasync="false" src="https://bellnewyork.org/21/dcf701af6643d57b6ee876408be2b4c7"></script>
+<div id="container-dcf701af6643d57b6ee876408be2b4c7"></div></div>
     </div>
 
     <div id="ready" class="ready" hidden>
@@ -68,7 +70,7 @@
     </div>
   </section>
 
-  <div class="ad-slot ad-wide"><script>
+  <div class="ad-anchor" id="anchor"><button type="button" class="ad-x" aria-label="Close ad" onclick="this.parentNode.remove();document.body.classList.remove('has-anchor')">✕</button><script>
 atOptions = {
 'key' : '849f7df9834f63b6b8349bd0b1dde06c',
 'format' : 'iframe',
