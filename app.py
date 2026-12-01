@@ -16,7 +16,7 @@ from pathlib import Path
 
 import yt_dlp
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
@@ -38,6 +38,18 @@ TIKTOK_RE = re.compile(r"https?://(?:[a-z0-9-]+\.)*tiktok\.com/[^\s\"'<>]+", re.
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+@app.middleware("http")
+async def canonical_host(request: Request, call_next):
+    # send visitors and Google from *.onrender.com to the real domain (keeps SEO on one site)
+    host = (request.headers.get("host") or "").split(":")[0]
+    path = request.url.path
+    if (host.endswith(".onrender.com") and SITE_URL.startswith("https://") and request.method == "GET"
+            and not path.startswith("/api/") and path != "/robots.txt"):
+        q = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(SITE_URL + path + q, status_code=301)
+    return await call_next(request)
+
 
 _hits: dict[str, list[float]] = {}
 _infos: dict[str, dict] = {}   # id -> {url, info, t}
