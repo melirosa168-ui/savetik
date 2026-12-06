@@ -373,6 +373,13 @@ async def api_photo(vid: str, n: int, inline: int = 0):
     return Response(data, media_type=media, headers={"Content-Disposition": disp, "Cache-Control": "private, max-age=900"})
 
 
+@app.post("/api/log", include_in_schema=False)
+async def api_log(req: Request):
+    body = (await req.body())[:500].decode("utf-8", "replace")
+    print(f"[client] {body}", flush=True)
+    return {"ok": True}
+
+
 @app.get("/api/file/{token}")
 async def api_file(token: str):
     rec = _files.get(token)
