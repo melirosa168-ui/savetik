@@ -44,23 +44,29 @@
   const langSel = $("lang");
   if (langSel) langSel.addEventListener("change", () => { location.href = langSel.value; });
 
-  // ---- Paste / Clear + auto-start on every paste ----
+  // ---- Paste (always replaces the old link) + auto-start on every paste ----
   const submit = () => (form.requestSubmit ? form.requestSubmit() : go.click());
-  const setBtn = () => { pasteBtn.textContent = input.value.trim() ? T.clear : T.paste; };
+  const setBtn = () => { pasteBtn.textContent = T.paste; };
+  setBtn();
   input.addEventListener("input", setBtn);
-  input.addEventListener("paste", () => setTimeout(() => { setBtn(); if (isTT(input.value)) submit(); }, 60));
+  // tapping the box selects the old link, so a manual paste replaces it
+  input.addEventListener("focus", () => setTimeout(() => { try { input.select(); } catch (_) {} }, 0));
+  input.addEventListener("paste", () => setTimeout(() => { if (isTT(input.value)) { busy = false; submit(); } }, 60));
+  async function readClip() {
+    if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error("no clipboard");
+    const once = () => Promise.race([navigator.clipboard.readText(),
+      sleep(8000).then(() => { throw new Error("timeout"); })]);
+    try { return await once(); }
+    catch (e) { window.focus(); return await once(); }  // iPhone: page may lose focus after a download
+  }
   pasteBtn.addEventListener("click", async () => {
     show(err, false);
-    if (input.value.trim()) { reset(); return; }  // no focus: on iPhone the keyboard blocked the next Paste
-    if (busy) busy = false;
     try {
-      if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error("no clipboard");
-      const read = navigator.clipboard.readText();
-      const t = ((await Promise.race([read, sleep(8000).then(() => { throw new Error("timeout"); })])) || "").trim();
+      const t = ((await readClip()) || "").trim();
       if (!t) throw new Error("empty");
-      input.value = t; setBtn();
-      if (isTT(t)) submit(); else fail(T.eNot);
-    } catch (_) { input.focus(); fail(T.ePaste); }
+      if (!isTT(t)) { fail(T.eNot); return; }
+      reset(); input.value = t; busy = false; submit();
+    } catch (_) { input.focus(); input.select(); fail(T.ePaste); }
   });
 
   const gallery = $("gallery");
