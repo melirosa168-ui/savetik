@@ -69,6 +69,6 @@ footer nav a{margin:0 10px}
 .gallery button{width:100%;padding:10px 8px;font-size:15px}
 .gallery .ready{grid-column:1/-1;margin:0}
 .ad-anchor{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#0e0f14;border-top:1px solid #2a2d3a;text-align:center;padding:4px 0;min-height:58px}
-.ad-x{position:absolute;right:8px;top:-30px;width:30px;height:30px;border-radius:50%;border:1px solid #2a2d3a;background:#0e0f14;color:#fff;font-size:15px;cursor:pointer}
+.ad-x{position:absolute;right:8px;top:-30px;width:30px;height:30px;border-radius:50%;border:1px solid #2a2d3a;background:#0e0f14;color:#fff;font-size:15px;cursor:pointer;padding:0;line-height:28px;display:flex;align-items:center;justify-content:center}
 body.has-anchor{padding-bottom:66px}
 .ad-native{max-width:100%;overflow:hidden}
