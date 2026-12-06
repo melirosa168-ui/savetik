@@ -51,9 +51,12 @@
   input.addEventListener("paste", () => setTimeout(() => { setBtn(); if (isTT(input.value)) submit(); }, 60));
   pasteBtn.addEventListener("click", async () => {
     show(err, false);
-    if (input.value.trim()) { reset(); input.focus(); return; }
+    if (input.value.trim()) { reset(); return; }  // no focus: on iPhone the keyboard blocked the next Paste
+    if (busy) busy = false;
     try {
-      const t = ((await navigator.clipboard.readText()) || "").trim();
+      if (!navigator.clipboard || !navigator.clipboard.readText) throw new Error("no clipboard");
+      const read = navigator.clipboard.readText();
+      const t = ((await Promise.race([read, sleep(8000).then(() => { throw new Error("timeout"); })])) || "").trim();
       if (!t) throw new Error("empty");
       input.value = t; setBtn();
       if (isTT(t)) submit(); else fail(T.eNot);
