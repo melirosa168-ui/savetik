@@ -66,7 +66,10 @@
       if (!t) throw new Error("empty");
       if (!isTT(t)) { fail(T.eNot); return; }
       reset(); input.value = t; busy = false; submit();
-    } catch (_) { input.focus(); input.select(); fail(T.ePaste); }
+    } catch (e) {
+      input.focus(); input.select(); fail(T.ePaste);
+      try { navigator.sendBeacon("/api/log", JSON.stringify({ e: String((e && e.name) || "") + ": " + String((e && e.message) || e), ua: navigator.userAgent })); } catch (_) {}
+    }
   });
 
   const gallery = $("gallery");
